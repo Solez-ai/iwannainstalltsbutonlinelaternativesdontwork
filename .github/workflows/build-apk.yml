@@ -55,14 +55,29 @@ jobs:
           cp -r jniLibs-tmp/* modules/maglev-engine/android/src/main/jniLibs/
           find modules/maglev-engine/android/src/main/jniLibs -type f -exec ls -lh {} +
 
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h
+
       - name: Expo Prebuild (Android)
         run: npx expo prebuild --platform android --no-install --clean
 
       - name: Build Release APKs
         working-directory: android
+        env:
+          GRADLE_OPTS: "-Xmx4096m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          set -o pipefail
+          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee ../gradle.log
+
+      - name: Upload Gradle log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-failure-log
+          path: gradle.log
 
       - name: Collect APKs and SHA256SUMS
         run: |
