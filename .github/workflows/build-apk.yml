@@ -45,7 +45,7 @@ jobs:
       - name: Download Rust libraries
         uses: actions/download-artifact@v4
         with:
-          pattern: libmaglev_core-*
+          pattern: jniLibs-*
           path: jniLibs-tmp
           merge-multiple: true
 
@@ -53,7 +53,7 @@ jobs:
         run: |
           mkdir -p modules/maglev-engine/android/src/main/jniLibs
           cp -r jniLibs-tmp/* modules/maglev-engine/android/src/main/jniLibs/
-          ls -la modules/maglev-engine/android/src/main/jniLibs/
+          find modules/maglev-engine/android/src/main/jniLibs -type f -exec ls -lh {} +
 
       - name: Expo Prebuild (Android)
         run: npx expo prebuild --platform android --no-install --clean
