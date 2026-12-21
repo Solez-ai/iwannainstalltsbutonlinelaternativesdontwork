@@ -1,0 +1,38 @@
+{
+  "name": "Maglev",
+  "description": "Maglev is a free, open source Android app that downloads almost any link: videos, files, magnets and torrents.",
+  "website": "https://solez.me",
+  "repository": "https://github.com/Solez-ai/iwannainstalltsbutonlinelaternativesdontwork",
+  "platform": "Android 7.0 or later",
+  "license": "GPL-3.0",
+  "branding": {
+    "page": "https://solez.me/brand",
+    "icon": {
+      "url": "https://solez.me/assets/icon-512.png",
+      "type": "image/png",
+      "width": 512,
+      "height": 512
+    },
+    "mark": {
+      "url": "https://solez.me/assets/mark.svg",
+      "type": "image/svg+xml"
+    },
+    "wordmark": {
+      "url": "https://solez.me/assets/wordmark.svg",
+      "type": "image/svg+xml"
+    },
+    "socialPreview": {
+      "url": "https://solez.me/assets/og.png",
+      "type": "image/png",
+      "width": 1200,
+      "height": 630
+    },
+    "colors": {
+      "app-icon-tile": "#0B2A30",
+      "train-body": "#A5FB48",
+      "speed-lines-and-rails": "#01E5EF",
+      "app-accent": "#CCFF00",
+      "app-background": "#05070A"
+    }
+  }
+}

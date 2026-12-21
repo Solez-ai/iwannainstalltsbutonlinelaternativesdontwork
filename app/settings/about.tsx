@@ -1,0 +1,209 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Stack, useRouter, type Href } from 'expo-router';
+import Constants from 'expo-constants';
+import { maglevEngine } from 'maglev-engine';
+import { ThemeColors, spacing, touch, type } from '../../constants/theme';
+import { useTheme } from '../../context/ThemeContext';
+import { Button, ButtonPair, Dialog, ListRow, PressableScale } from '../../components/ui';
+import { useEngineActions } from '../../context/EngineContext';
+import { Card, Section, SettingsPage } from '../../components/settings/SettingsParts';
+import { Wordmark } from '../../components/settings/Wordmark';
+import { MaglevMark } from '../../components/brand/MaglevMark';
+import { errorScreenCopy, updateCopy } from '../../constants/copy';
+import { clearCrashLog, copyCrashReport, getCrashLog, isCrash } from '../../utils/crashLog';
+import { REPO_URL } from '../../components/settings/StarTicket';
+import { PixelIcon } from '../../components/PixelIcon';
+import { DEVELOPER_NAME, GITHUB_PROFILE_URL, PORTFOLIO_URL, aboutExtrasCopy } from '../../constants/aboutCopy';
+import { openBugReport } from '../../utils/update/reportBug';
+import { useHasUpdate } from '../../components/settings/updates/useHasUpdate';
+
+export default function AboutSettings() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const s = useMemo(() => makeStyles(colors), [colors]);
+  const [crashLog, setCrashLog] = useState(() => getCrashLog());
+  const crashCount = crashLog.filter(isCrash).length;
+  const [engine, setEngine] = useState<string>('—');
+  const appVersion = Constants.expoConfig?.version ?? '—';
+  const { hasUpdate, version } = useHasUpdate();
+
+  useEffect(() => {
+    let alive = true;
+    maglevEngine
+      .version()
+      .then((v) => {
+        if (!alive) return;
+        setEngine(v.engine === 'unavailable' || !v.version ? 'Unavailable' : `${v.engine} ${v.version}`);
+      })
+      .catch(() => alive && setEngine('Unavailable'));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const openUpdates = () => router.push('/settings/updates');
+
+  const { showNotice } = useEngineActions();
+  const [logWarning, setLogWarning] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const shareLog = async () => {
+    if (sharing) return;
+    setSharing(true);
+    try {
+      const made = await maglevEngine.exportDebugLog();
+      if (!made.ok) throw new Error(made.code);
+      const shared = await maglevEngine.shareDebugLog(made.uri);
+      if (!shared.ok) throw new Error(shared.code);
+    } catch {
+      showNotice({ message: aboutExtrasCopy.debugLog.failed });
+    } finally {
+      setSharing(false);
+      setLogWarning(false);
+    }
+  };
+
+  const failedOpen = () => showNotice({ message: aboutExtrasCopy.openFailed });
+  const openLink = (url: string) => void Linking.openURL(url).catch(failedOpen);
+  const external = <PixelIcon name="external" size={16} color={colors.textFaint} />;
+
+  return (
+    <SettingsPage title="About">
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={s.brand}>
+        <MaglevMark height={80} tappable />
+        <Wordmark />
+        <Text style={s.tagline}>{aboutExtrasCopy.tagline}</Text>
+      </View>
+
+      {hasUpdate && version ? (
+        <Card>
+          <ListRow title={updateCopy.available(version)} icon="download" onPress={openUpdates} />
+        </Card>
+      ) : null}
+
+      <Section title={aboutExtrasCopy.sections.community}>
+        <Card>
+          <ListRow
+            title={`Sole Developer: ${DEVELOPER_NAME}`}
+            subtitle="github.com/Solez-ai"
+            icon="github"
+            accessory={external}
+            onPress={() => openLink(GITHUB_PROFILE_URL)}
+            accessibilityHint="Opens Solez-ai's GitHub profile"
+          />
+          <ListRow
+            title={aboutExtrasCopy.website.title}
+            subtitle={aboutExtrasCopy.website.subtitle}
+            icon="network"
+            accessory={external}
+            onPress={() => openLink(PORTFOLIO_URL)}
+            accessibilityHint={aboutExtrasCopy.website.hint}
+          />
+          <ListRow
+            title="Source Code"
+            subtitle="Star the repository on GitHub"
+            icon="code"
+            accessory={external}
+            onPress={() => openLink(REPO_URL)}
+            accessibilityHint="Opens the source code on GitHub"
+          />
+        </Card>
+      </Section>
+
+      <Section title={aboutExtrasCopy.sections.help}>
+        <Card>
+          <ListRow
+            title={aboutExtrasCopy.releaseNotes}
+            value={appVersion}
+            icon="clock"
+            onPress={() => router.push('/settings/whats-new' as Href)}
+          />
+          <ListRow title={updateCopy.report.title} subtitle={updateCopy.report.subtitle} icon="github" onPress={() => void openBugReport().catch(failedOpen)} />
+          <ListRow
+            title={aboutExtrasCopy.debugLog.title}
+            subtitle={aboutExtrasCopy.debugLog.subtitle}
+            icon="copy"
+            onPress={() => setLogWarning(true)}
+          />
+          {crashLog.length > 0 ? (
+            <>
+              {crashCount > 0 ? (
+                <ListRow
+                  title={errorScreenCopy.copy}
+                  subtitle={errorScreenCopy.about.subtitle}
+                  icon="copy"
+                  onPress={() => void copyCrashReport()}
+                />
+              ) : (
+                <ListRow
+                  title={errorScreenCopy.about.copySlowStart}
+                  subtitle={errorScreenCopy.about.subtitle}
+                  icon="copy"
+                  onPress={() => void copyCrashReport()}
+                />
+              )}
+              <ListRow
+                title={crashCount > 0 ? errorScreenCopy.about.clear : errorScreenCopy.about.clearSlowStart}
+                icon="trash"
+                onPress={() => {
+                  clearCrashLog();
+                  setCrashLog([]);
+                }}
+              />
+            </>
+          ) : null}
+        </Card>
+      </Section>
+
+      <Section title={aboutExtrasCopy.sections.legal}>
+        <Card>
+          <ListRow
+            title={aboutExtrasCopy.licence.title}
+            value={aboutExtrasCopy.licence.value}
+            icon="file"
+            onPress={() => router.push('/settings/licenses' as Href)}
+            accessibilityHint={aboutExtrasCopy.licence.hint}
+          />
+        </Card>
+      </Section>
+
+      <PressableScale
+        onPress={openUpdates}
+        style={s.footer}
+        accessibilityRole="button"
+        accessibilityLabel={`Version ${appVersion}. Opens Updates`}
+      >
+        <Text style={s.footerText}>{`Version ${appVersion} · ${engine} · by ${DEVELOPER_NAME}`}</Text>
+      </PressableScale>
+
+      <Dialog
+        visible={logWarning}
+        onClose={() => setLogWarning(false)}
+        title={aboutExtrasCopy.debugLog.dialogTitle}
+        actions={
+          <ButtonPair>
+            <Button label={aboutExtrasCopy.debugLog.share} fullWidth loading={sharing} onPress={() => void shareLog()} />
+            <Button
+              label={aboutExtrasCopy.debugLog.cancel}
+              variant="secondary"
+              fullWidth
+              onPress={() => setLogWarning(false)}
+            />
+          </ButtonPair>
+        }
+      >
+        <Text style={s.dialogBody}>{aboutExtrasCopy.debugLog.dialogBody}</Text>
+      </Dialog>
+    </SettingsPage>
+  );
+}
+
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    brand: { alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.xxl },
+    tagline: { ...type.body, fontSize: type.size.base, color: c.textMuted, textAlign: 'center', paddingHorizontal: spacing.lg },
+    footer: { minHeight: touch.min, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.md },
+    dialogBody: { ...type.body, color: c.textMuted },
+    footerText: { ...type.mono, fontSize: type.size.md, color: c.textMuted, textAlign: 'center' },
+  });
